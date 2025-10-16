@@ -19,6 +19,8 @@ import {
   IconSearch,
   IconSettings,
   IconUsers,
+  IconGamepad2,
+  IconTrophy,
 } from "@tabler/icons-react"
 
 import { NavDocuments } from "@/components/nav-documents"
@@ -39,13 +41,18 @@ const staticData = {
   navMain: [
     {
       title: "Dashboard",
-      url: "#",
+      url: "/dashboard",
       icon: IconDashboard,
     },
     {
-      title: "Lifecycle",
-      url: "#",
-      icon: IconListDetails,
+      title: "Play Snake",
+      url: "/game",
+      icon: IconGamepad2,
+    },
+    {
+      title: "Leaderboard",
+      url: "/leaderboard",
+      icon: IconTrophy,
     },
     {
       title: "Analytics",
