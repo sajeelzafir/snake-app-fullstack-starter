@@ -1,14 +1,13 @@
 flowchart TD
-  Start[Landing Page]
-  SignUpPage[Sign Up Page]
-  SignInPage[Sign In Page]
-  AuthAPI[Authentication API Endpoint]
-  DashboardPage[Dashboard Page]
-  Start -->|Select Sign Up| SignUpPage
-  Start -->|Select Sign In| SignInPage
-  SignUpPage -->|Submit Credentials| AuthAPI
-  SignInPage -->|Submit Credentials| AuthAPI
-  AuthAPI -->|Success| DashboardPage
-  AuthAPI -->|Error| SignUpPage
-  AuthAPI -->|Error| SignInPage
-  DashboardPage -->|Click Logout| Start
+  A[Landing Page] --> B{User authenticated?}
+  B -->|No| C[Show Login Page]
+  C --> B
+  B -->|Yes| D[Dashboard]
+  D --> E[Navigate to Game Page]
+  E --> F[GameBoard Component]
+  F --> G[Game Over]
+  G --> H{Submit score?}
+  H -->|Yes| I[Send score to API]
+  I --> J[Leaderboard Page]
+  H -->|No| D
+  J --> D

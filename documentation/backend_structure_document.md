@@ -1,179 +1,165 @@
 # Backend Structure Document
 
-This document outlines the backend architecture, hosting, and infrastructure for the **codeguide-starter** project. It uses plain language so anyone can understand how the backend is set up and how it supports the application.
-
 ## 1. Backend Architecture
 
-- **Framework and Design Pattern**
-  - We use **Next.js API Routes** to handle all server-side logic. These routes live alongside the frontend code in the same repository, making development and deployment simpler.
-  - The backend follows a **layered pattern**:
-    1. **API Layer**: Receives requests (login, registration, data fetch).  
-    2. **Service Layer**: Contains the core business logic (user validation, password hashing).  
-    3. **Data Access Layer**: Talks to the database via a simple ORM (e.g., Prisma or TypeORM).
+Our backend is built on the server-side features of Next.js, organized around modern design patterns to ensure it’s easy to grow, maintain, and run quickly:
 
-- **Scalability**
-  - Stateless API routes can scale horizontally—new instances can spin up on demand.  
-  - We can add caching or a message queue (e.g., Redis or RabbitMQ) without changing the core code.
+- **Framework**: Next.js App Router with API Routes.
+- **Language**: TypeScript for consistency and fewer runtime errors.
+- **Authentication**: Better Auth manages user sessions and protects endpoints.
+- **ORM**: Drizzle ORM provides type-safe database queries on top of PostgreSQL.
 
-- **Maintainability**
-  - Code for each feature is grouped by route (authentication, dashboard).  
-  - A service layer separates complex logic from request handling.
+How this supports our goals:
 
-- **Performance**
-  - Lightweight Node.js handlers keep response times low.  
-  - Future use of database connection pooling and Redis for caching repeated queries.
+- **Scalability**: Next.js can scale horizontally on Vercel, spun up on demand. Drizzle ORM’s connection pooling keeps database access efficient as traffic grows.
+- **Maintainability**: Clear separation of concerns (API routes, utility libraries, database layer) and TypeScript types throughout make it easy to update or onboard new developers.
+- **Performance**: Server Components fetch data close to the edge on Vercel, while Client Components only load what’s needed for real-time game interactions.
 
 ## 2. Database Management
 
-- **Database Choice**
-  - We recommend **PostgreSQL** for structured data and reliable transactions.  
-  - In-memory caching can be added later with **Redis** for session tokens or frequently read data.
+We use PostgreSQL, a reliable SQL database, in combination with Drizzle ORM:
 
-- **Data Storage and Access**
-  - Use an ORM like **Prisma** or **TypeORM** to map JavaScript/TypeScript objects to database tables.
-  - Connection pooling ensures efficient use of database connections under load.
-  - Migrations track schema changes over time, keeping development, staging, and production in sync.
+- **Type**: Relational (SQL).
+- **Database System**: PostgreSQL.
+- **Data Access**: Drizzle ORM’s query builder ensures all reads and writes are type-checked at compile time.
+- **Connection Pooling**: Managed by Drizzle (or a lightweight pooler like PgBouncer) to handle many simultaneous users.
+- **Migrations**: Drizzle Kit generates versioned migration files so schema changes are tracked and can be rolled back if needed.
 
-- **Data Practices**
-  - Passwords are never stored in plain text—they are salted and hashed with **bcrypt** before saving.
-  - All outgoing data is typed and validated to prevent malformed records.
+Data is organized into a set of tables: user accounts, submitted scores, and (optional) game session history. All tables have `createdAt` timestamps for auditing and leaderboard sorting.
 
 ## 3. Database Schema
 
 ### Human-Readable Format
 
-- **Users**
-  - **id**: Unique identifier  
-  - **email**: User’s email address (unique)  
-  - **password_hash**: Securely hashed password  
-  - **created_at**: Account creation timestamp
+1. **Users**
+   - Unique user ID
+   - Email address (unique)
+   - Hashed password
+   - Display name
+   - Creation timestamp
 
-- **Sessions**
-  - **id**: Unique session record  
-  - **user_id**: Links to a user  
-  - **token**: Random string for authentication  
-  - **expires_at**: When the token stops working  
-  - **created_at**: When the session was created
+2. **Scores**
+   - Unique score ID
+   - Reference to user ID
+   - Numeric score value
+   - Submission timestamp
 
-- **DashboardItems** *(optional for dynamic data)*
-  - **id**: Unique record  
-  - **title**: Item title  
-  - **content**: Item details  
-  - **created_at**: When the item was added
+3. *(Optional)* **GameSessions**
+   - Unique session ID
+   - Reference to user ID
+   - Score achieved
+   - Duration of session
+   - Start and end timestamps
 
 ### SQL Schema (PostgreSQL)
+
 ```sql
--- Users table
+-- Users table (managed by Better Auth system)
 CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
+  id UUID PRIMARY KEY,
   email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  hashed_password TEXT NOT NULL,
+  display_name VARCHAR(100),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Sessions table
-CREATE TABLE sessions (
+-- Scores table for leaderboard
+CREATE TABLE scores (
   id SERIAL PRIMARY KEY,
-  user_id INT REFERENCES users(id) ON DELETE CASCADE,
-  token VARCHAR(255) UNIQUE NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  user_id UUID NOT NULL REFERENCES users(id),
+  score INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Dashboard items table
-CREATE TABLE dashboard_items (
+-- Optional: Game sessions history
+CREATE TABLE game_sessions (
   id SERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  content TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
+  user_id UUID NOT NULL REFERENCES users(id),
+  score INTEGER NOT NULL,
+  duration_seconds INTEGER,
+  started_at TIMESTAMPTZ NOT NULL,
+  ended_at TIMESTAMPTZ NOT NULL
 );
 ```  
 
 ## 4. API Design and Endpoints
 
-- **Approach**: We follow a **RESTful** style, grouping related endpoints under `/api` directories.
+All backend logic runs under Next.js API Routes, following RESTful principles:
 
-- **Key Endpoints**
-  - `POST /api/auth/register`  
-    • Accepts `{ email, password }`  
-    • Creates a new user and issues a session token  
-  - `POST /api/auth/login`  
-    • Accepts `{ email, password }`  
-    • Verifies credentials and returns a session token  
-  - `POST /api/auth/logout`  
-    • Invalidates the session token on the server  
-  - `GET /api/dashboard/data`  
-    • Requires a valid session  
-    • Returns user-specific data or dashboard items  
+- **Authentication Middleware**: Each route checks the user’s session via Better Auth before proceeding.
+- **Validation**: We use a schema library (like Zod) to validate incoming data, preventing invalid or malicious inputs.
 
-- **Communication**
-  - Frontend sends JSON requests; backend replies with JSON and appropriate HTTP status codes.  
-  - Protected routes check for a valid session token (in cookies or Authorization header).
+Key endpoints:
+
+- **POST /api/scores**
+  - Purpose: Submit a new high score.
+  - Flow: Validate session → validate payload → insert into `scores` → return success.
+
+- **GET /api/scores/top**
+  - Purpose: Fetch the top N scores for the global leaderboard.
+  - Flow: Query `scores` ordered by `score DESC`, limit N → return list.
+
+- **GET /api/users/me/scores**
+  - Purpose: Retrieve the logged-in user’s score history.
+  - Flow: Validate session → query `scores` by `user_id` → return history.
+
+These endpoints allow the frontend GameBoard and leaderboard pages to keep data in sync with the database.
 
 ## 5. Hosting Solutions
 
-- **Cloud Provider**:  
-  - **Vercel** (recommended) offers seamless Next.js deployments, auto-scaling, and built-in CDN.  
-  - Alternatively, **Netlify** or any Node.js-capable host will work.
+We deploy our backend on Vercel, which offers:
 
-- **Benefits**
-  - **Reliability**: Global servers and failover across regions.  
-  - **Scalability**: Auto-scale serverless functions based on traffic.  
-  - **Cost-Effectiveness**: Pay-per-use model means low cost for small projects.
+- **Serverless Functions**: Next.js API Routes run as serverless functions, auto-scaling with demand.
+- **Edge Network & CDN**: Static assets and Server Component responses are cached at the edge for fast load times worldwide.
+- **One-Click Deploy**: Continuous deployment from GitHub pushes makes it easy to release new features.
+- **Cost Efficiency**: Pay-per-use pricing ensures small projects stay low-cost, while scaling is seamless.
+
+Local development is containerized via Docker for consistency across developer machines. Production runs on Vercel’s managed cloud.
 
 ## 6. Infrastructure Components
 
-- **Load Balancer**
-  - Provided by the hosting platform—distributes API requests across function instances.
+- **Load Balancer**: Vercel’s routing layer automatically distributes traffic across serverless instances.
+- **Content Delivery Network (CDN)**: Static files and cached API responses are served from edge locations.
+- **Caching**:
+  - **Edge Caching**: Server Component responses can be cached with default or custom TTLs.
+  - **Database Query Caching**: In-memory cache (e.g., Redis) can be added in front of frequently read endpoints like `/api/scores/top` to reduce DB load.
+- **Connection Pooler**: Drizzle ORM’s built-in pooling or an external pooler ensures the database can handle concurrent requests.
 
-- **CDN (Content Delivery Network)**
-  - Vercel’s global edge network caches static assets (CSS, JS, images) for faster page loads.
-
-- **Caching**
-  - **Redis** (optional) for session storage or caching dashboard queries to reduce database load.
-
-- **Object Storage**
-  - For file uploads or backups, integrate with AWS S3 or similar services.
-
-- **Message Queue**
-  - In future, use **RabbitMQ** or **Kafka** for background tasks (e.g., email notifications).
+All parts work together to minimize latency, balance load, and deliver a smooth user experience.
 
 ## 7. Security Measures
 
-- **Authentication & Authorization**
-  - Passwords hashed with **bcrypt** and salted.  
-  - Session tokens stored in secure, HttpOnly cookies or Authorization headers.  
-  - Protected endpoints verify tokens before proceeding.
+- **Authentication**: Better Auth issues secure, HTTP-only cookies or tokens to manage sessions.
+- **Authorization**: Protected API routes reject requests from unauthenticated users.
+- **Input Validation**: Zod (or a similar schema library) checks all incoming data to prevent SQL injection and malformed payloads.
+- **Encryption**:
+  - **In Transit**: TLS/HTTPS is enforced on all requests.
+  - **At Rest**: PostgreSQL’s built-in disk encryption (when enabled) protects data on the server.
+- **Environment Variables**: Secrets (database URLs, Auth keys) are stored outside code in `.env` files and Vercel’s secret management.
 
-- **Data Encryption**
-  - **HTTPS/TLS** encrypts data in transit.  
-  - Database connections use SSL to encrypt data between the app and the database.
-
-- **Input Validation**
-  - Every incoming request is validated (e.g., valid email format, password length) to prevent SQL injection or other attacks.
-
-- **Web Security Best Practices**
-  - Enable **CORS** policies to limit allowed origins.  
-  - Use **CSRF tokens** or same-site cookies to prevent cross-site requests.  
-  - Set secure headers with **Helmet** or a similar middleware.
+These measures ensure user data stays private and the system remains robust against common attacks.
 
 ## 8. Monitoring and Maintenance
 
-- **Performance Monitoring**
-  - Integrate **Sentry** or **LogRocket** for real-time crash reporting and performance tracing.  
-  - Use Vercel’s built-in analytics to track request latencies and error rates.
-
-- **Logging**
-  - Structured logs (JSON) for all API requests and errors, shipped to a log management service like **Datadog** or **Logflare**.
-
-- **Health Checks**
-  - Define a `/health` endpoint that returns a 200 status if the service is up and the database is reachable.
-
-- **Maintenance Strategies**
-  - Automated migrations run on deploy to keep the database schema up to date.  
-  - Scheduled dependency audits and security scans (e.g., `npm audit`).
-  - Regular backups of the database (daily or weekly depending on usage).
+- **Logging**:
+  - Application logs from Next.js API Routes are captured by Vercel’s logging system.
+  - Database logs (slow queries, errors) are monitored via the Postgres dashboard or an external tool.
+- **Performance Metrics**:
+  - Vercel Analytics for request times and error rates.
+  - Drizzle query metrics (optional) via a logging adapter.
+- **Alerts**: Integrations with services like Slack or email to notify the team of errors or downtime.
+- **Maintenance Strategy**:
+  - **Automated Migrations**: Drizzle Kit runs pending migrations on deploy.
+  - **Dependency Updates**: Regular audits and scheduled dependency updates via GitHub Dependabot.
+  - **Backups**: Daily database backups, with retention for disaster recovery.
 
 ## 9. Conclusion and Overall Backend Summary
 
-The backend for **codeguide-starter** is built on Next.js API Routes and Node.js, paired with PostgreSQL for data and optional Redis for caching. It follows a clear layered architecture that keeps code easy to maintain and extend. With RESTful endpoints for authentication and data, secure practices like password hashing and HTTPS, and hosting on Vercel for scalability and global performance, this setup meets the project’s goals for a fast, secure, and developer-friendly foundation. Future enhancements—such as background job queues, advanced monitoring, or richer data models—can be added without disrupting the core structure.
+This backend is designed to power a full-featured Snake game with user accounts, score tracking, and leaderboards. By combining Next.js API Routes, Better Auth, Drizzle ORM, and PostgreSQL, we achieve:
+
+- **Reliable Authentication** tied directly to game data.
+- **Type-Safe Database Access** for worry-free queries and migrations.
+- **Scalable Serverless Hosting** on Vercel with edge caching and automatic scaling.
+- **Clear Separation of Concerns**: Game logic sits in client-side components, while the backend handles data persistence and security.
+
+Together, these components create a backend that’s easy to understand, simple to maintain, and ready to scale as more players join your Snake game.

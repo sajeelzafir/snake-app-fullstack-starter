@@ -1,90 +1,94 @@
-# Tech Stack Document
+# Tech Stack Document for snake-app-fullstack-starter
 
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+This document explains, in everyday terms, the main technology choices for building your full-stack Snake game. It lays out who does what and why, so anyone—technical or not—can see how everything fits together.
 
 ## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
+These are the tools and libraries that run in the player’s browser and shape what they see and interact with.
 
-- **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
-- **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
-- **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+• **Next.js (App Router)**  
+  A popular framework for React apps, Next.js helps us split pages into parts that load on the server (fast initial load) and parts that run in the browser (smooth interactivity). We use it to create the main landing page, game pages, and user dashboards.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+• **TypeScript**  
+  Think of TypeScript as JavaScript with built-in safety checks. It catches mistakes early so our game logic (snake movement, food placement, etc.) is less likely to break at runtime.
+
+• **Tailwind CSS**  
+  A simple, utility-first styling tool. Instead of writing long CSS files, we pick from ready-made classes (like `bg-gray-800` or `p-4`) to style buttons, modals, and menus quickly.
+
+• **shadcn/ui**  
+  A small library of prebuilt components (buttons, input fields, tables). It sits on top of Tailwind CSS and lets us assemble polished, consistent UIs—like the login form or the leaderboard table—without designing from scratch.
 
 ## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
+These power your game behind the scenes, handling data storage, user accounts, and game score processing.
 
-- **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+• **Next.js API Routes**  
+  Next.js also lets us write simple server endpoints alongside our pages. We use these to receive and store scores, fetch leaderboards, and provide game history data to the frontend.
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+• **PostgreSQL**  
+  A reliable, open-source database. It stores user profiles, high scores, and gameplay sessions in tables that we can query quickly.
+
+• **Drizzle ORM**  
+  An easy-to-use bridge between our code and the database. Drizzle makes database queries feel like normal code, with built-in type checks to reduce errors.
+
+• **Better Auth**  
+  A turn-key user authentication solution. It handles user signup, login, password resets, and session management so that only logged-in players can save and view their scores.
+
+• **Zod (Validation Library)**  
+  We use Zod on our server endpoints to check incoming data (like a submitted score). It ensures the server only processes valid information, helping protect the integrity of the leaderboard.
 
 ## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
+These choices ensure your game runs reliably, can grow with more players, and can be updated easily.
 
-- **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+• **Docker**  
+  A container system that packages our app and all its parts (Node.js, database client, etc.) into one portable unit. This guarantees the game runs the same way on any machine—your laptop, your teammate’s machine, or a cloud server.
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+• **Vercel**  
+  A cloud platform built by the creators of Next.js. With one click, you can deploy the entire application—both frontend and API routes—and automatically get HTTPS, global edge caching, and instant rollbacks if something goes wrong.
+
+• **Git & GitHub**  
+  Version control lets us track every change, collaborate safely, and roll back to earlier versions if needed. Hosting the repo on GitHub also allows us to integrate continuous workflows (tests, linting, deployments).
 
 ## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
+These add extra features without requiring you to build everything yourself from scratch.
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+• **Better Auth**  
+  As mentioned, it’s our authentication provider. It saves development time by offering secure login, signup, and session handling out of the box.
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+• **Drizzle ORM**  
+  While not a service, it integrates directly with PostgreSQL to simplify database work and keep our code type-safe.
+
+• **Potential Future Add-Ons**  
+  - **Real-time Updates**: For a live-updating leaderboard, services like Pusher or a custom WebSocket server could be introduced later.  
+  - **Analytics**: Tools such as Google Analytics or Vercel Analytics can be added to understand how players interact with your game.
 
 ## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
+How we keep player data safe and ensure the game runs smoothly.
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+• **Authentication & Authorization**  
+  Better Auth handles secure login flows and lets us protect API routes so only verified users can submit or view certain data.
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
+• **Input Validation**  
+  Zod checks all data sent to our server (scores, user info) to prevent bad or malicious inputs from reaching the database.
 
-These strategies work together to give users a fast, secure experience every time.
+• **Type Safety**  
+  TypeScript and Drizzle’s built-in checks catch bugs early in development, so fewer issues make it to production.
+
+• **Server vs. Client Components**  
+  We render leaderboard pages on the server (faster initial load, better SEO) and run the actual game canvas in the browser (smooth, real-time response to key presses).
+
+• **Environment Variables**  
+  Secrets like database credentials and authentication keys live in a `.env` file, keeping them out of the public codebase.
+
+• **Performance Optimizations**  
+  - Static generation for public pages (like landing or leaderboard) for super-fast load times  
+  - Edge caching on Vercel to serve content from servers closest to players  
+  - Code splitting so the game code only loads when needed
 
 ## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+We’ve chosen a modern, well-integrated set of technologies to bring your full-stack Snake game to life:
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+• Frontend: Next.js, TypeScript, Tailwind CSS, shadcn/ui  
+• Backend: Next.js API Routes, PostgreSQL, Drizzle ORM, Better Auth, Zod  
+• Infrastructure: Docker, Vercel, Git/GitHub
+
+These choices let us move quickly—providing login, data storage, and polished UIs with minimal setup—while still delivering a secure, high-performance gaming experience. This stack strikes the right balance between out-of-the-box conveniences and room for customization, giving you a solid foundation for building, testing, and growing your online Snake game.
